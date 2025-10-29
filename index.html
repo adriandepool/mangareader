@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor de Mangas Pro - MangaDex</title>
+    <!-- Importamos Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilo para la barra de scroll (opcional pero recomendado) */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1f2937; /* bg-gray-800 */
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #4b5563; /* bg-gray-600 */
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #6b7280; /* bg-gray-500 */
+        }
+
+        /* Animación simple de carga */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loader {
+            animation: spin 1s linear infinite;
+        }
+
+        /* Ocultar el input[type=search] por defecto */
+        #searchInput { display: none; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans leading-normal tracking-normal">
+
+    <!-- Encabezado y Controles -->
+    <header class="bg-gray-800 shadow-lg p-4 sticky top-0 z-20">
+        <div class="container mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-4">
+                <h1 class="text-2xl font-bold text-indigo-400">Visor de Mangas</h1>
+                <button id="homeButton" title="Inicio" class="bg-gray-700 hover:bg-indigo-600 text-white p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
+                    </svg>
+                </button>
+                <button id="favoritesButton" title="Mis Favoritos" class="bg-gray-700 hover:bg-indigo-600 text-white p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="flex w-full md:w-auto gap-2">
+                <select id="tagFilter" class="w-full md:w-48 bg-gray-700 text-white p-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="">Todos los Géneros</option>
+                    <!-- Opciones de géneros se insertarán aquí -->
+                </select>
+                <input type="search" id="searchInput" placeholder="Buscar por título..." class="w-full md:w-64 bg-gray-700 text-white p-2 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button id="searchButton" class="bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-r-lg font-semibold">Buscar</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal para Resultados -->
+    <main id="resultsGrid" class="container mx-auto p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <!-- Las tarjetas de manga se insertarán aquí -->
+    </main>
+
+    <!-- Indicador de Carga Global -->
+    <div id="loader" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 flex justify-center items-center z-50">
+        <div class="loader ease-linear rounded-full border-8 border-t-8 border-gray-200 h-32 w-32" style="border-top-color: #6366f1;"></div>
+    </div>
+
+    <!-- Paginación -->
+    <div id="pagination" class="container mx-auto p-4 flex justify-center gap-4">
+        <button id="prevButton" class="bg-gray-700 hover:bg-gray-600 text-white p-2 rounded-lg font-semibold w-32 disabled:opacity-50" disabled>Anterior</button>
+        <button id="nextButton" class="bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-lg font-semibold w-32">Siguiente</button>
+    </div>
+
+    <!-- Modal para Detalles del Manga -->
+    <div id="mangaModal" class="hidden fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm flex justify-center items-center z-30 p-4">
+        <div class="bg-gray-800 rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col md:flex-row overflow-hidden">
+            <!-- Imagen de Portada -->
+            <div classs="w-full md:w-1/3 relative">
+                <img id="modalCover" src="https://placehold.co/400x600/2d3748/718096?text=Cargando..." alt="Portada del Manga" class="w-full md:w-48 h-64 md:h-auto object-cover">
+            </div>
+            
+            <!-- Detalles y Capítulos -->
+            <div class="custom-scrollbar w-full md:w-2/3 p-6 overflow-y-auto">
+                <div class="flex justify-between items-start mb-4">
+                    <h2 id="modalTitle" class="text-3xl font-bold text-indigo-400">Título del Manga</h2>
+                    <button id="modalClose" class="text-gray-400 hover:text-white text-3xl font-bold">&times;</button>
+                </div>
+                
+                <div class="flex items-center gap-4 mb-4">
+                    <button id="favoriteButton" class="flex items-center gap-2 bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-lg font-semibold">
+                        <!-- El SVG del corazón se insertará aquí -->
+                    </button>
+                    <span id="modalStatus" class="text-sm font-semibold px-3 py-1 rounded-full"></span>
+                </div>
+                
+                <div id="modalTags" class="flex flex-wrap gap-2 mb-4">
+                    <!-- Etiquetas de género se insertarán aquí -->
+                </div>
+
+                <p id="modalSynopsis" class="text-gray-300 mb-4 h-48 overflow-y-auto custom-scrollbar">Cargando sinopsis...</p>
+                
+                <h3 class="text-xl font-semibold mb-2 text-indigo-300">Capítulos</h3>
+                <ul id="modalChapters" class="h-64 overflow-y-auto bg-gray-900 p-2 rounded-lg custom-scrollbar">
+                    <!-- Lista de capítulos se insertará aquí -->
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Lector de Capítulos -->
+    <div id="readerModal" class="hidden fixed inset-0 bg-black z-40 p-4">
+        <!-- Encabezado del Lector -->
+        <div class="bg-gray-800 p-3 flex justify-between items-center sticky top-0">
+            <h2 id="readerTitle" class="text-xl font-bold text-indigo-400 truncate"></h2>
+            <button id="readerClose" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold">Cerrar Lector</button>
+        </div>
+        
+        <!-- Contenedor de Páginas -->
+        <div id="readerPagesContainer" class="flex flex-col items-center w-full h-full overflow-y-auto custom-scrollbar pt-4">
+            <!-- Las páginas del manga (imágenes) se insertarán aquí -->
+             <div id="readerLoader" class="flex flex-col justify-center items-center h-full">
+                <div class="loader ease-linear rounded-full border-8 border-t-8 border-gray-200 h-32 w-32" style="border-top-color: #6366f1;"></div>
+                <p class="text-white text-lg mt-4">Cargando páginas...</p>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- CONSTANTES Y ESTADO ---
+            const API_BASE_URL = 'https://api.mangadex.org';
+            const COVER_BASE_URL = 'https://uploads.mangadex.org';
+            // Proxy de imágenes para evitar error 403 (hotlinking)
+            const IMAGE_PROXY_URL = 'https://images.weserv.nl/?url='; // Formato: images.weserv.nl/?url=dominio.com/imagen.jpg (sin https://)
+            const RESULT_LIMIT = 24;
+            
+            let currentOffset = 0;
+            let currentQuery = '';
+            let currentTags = [];
+            let currentIds = [];
+            let currentMangaId = null; // ID del manga en el modal de detalles
+            let favorites = [];
+
+            // --- SVGs para Iconos ---
+            const heartIconOutline = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.5l1.318-1.182a4.5 4.5 0 116.364 6.364L12 21.086l-7.682-7.682a4.5 4.5 0 010-6.364z" />
+                </svg> <span>Añadir a Favoritos</span>`;
+            
+            const heartIconSolid = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd" />
+                </svg> <span>Quitar de Favoritos</span>`;
+
+            // --- REFERENCIAS AL DOM ---
+            const searchInput = document.getElementById('searchInput');
+            const searchButton = document.getElementById('searchButton');
+            const tagFilter = document.getElementById('tagFilter');
+            const resultsGrid = document.getElementById('resultsGrid');
+            const loader = document.getElementById('loader');
+            const prevButton = document.getElementById('prevButton');
+            const nextButton = document.getElementById('nextButton');
+            const homeButton = document.getElementById('homeButton');
+            const favoritesButton = document.getElementById('favoritesButton');
+
+            // Modal de Detalles
+            const mangaModal = document.getElementById('mangaModal');
+            const modalClose = document.getElementById('modalClose');
+            const modalCover = document.getElementById('modalCover');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalSynopsis = document.getElementById('modalSynopsis');
+            const modalChapters = document.getElementById('modalChapters');
+            const favoriteButton = document.getElementById('favoriteButton');
+            const modalStatus = document.getElementById('modalStatus');
+            const modalTags = document.getElementById('modalTags');
+
+            // Modal de Lector
+            const readerModal = document.getElementById('readerModal');
+            const readerClose = document.getElementById('readerClose');
+            const readerTitle = document.getElementById('readerTitle');
+            const readerPagesContainer = document.getElementById('readerPagesContainer');
+            const readerLoader = document.getElementById('readerLoader');
+
+            // --- FUNCIONES DE LÓGICA ---
+
+            /**
+             * Muestra u oculta el indicador de carga global.
+             */
+            const showLoader = (show) => {
+                loader.classList.toggle('hidden', !show);
+            };
+
+            /**
+             * Carga los favoritos desde localStorage.
+             */
+            const loadFavorites = () => {
+                favorites = JSON.parse(localStorage.getItem('mangaFavorites')) || [];
+            };
+
+            /**
+             * Guarda un favorito en localStorage y actualiza el estado.
+             */
+            const toggleFavorite = () => {
+                if (!currentMangaId) return;
+                
+                const index = favorites.indexOf(currentMangaId);
+                if (index > -1) {
+                    // Quitar de favoritos
+                    favorites.splice(index, 1);
+                    favoriteButton.innerHTML = heartIconOutline;
+                } else {
+                    // Añadir a favoritos
+                    favorites.push(currentMangaId);
+                    favoriteButton.innerHTML = heartIconSolid;
+                }
+                localStorage.setItem('mangaFavorites', JSON.stringify(favorites));
+                // Refresca la vista actual para mostrar/ocultar el ícono de corazón
+                fetchMangas(currentQuery, currentOffset, currentTags, currentIds);
+            };
+
+            /**
+             * Carga los géneros (tags) en el desplegable.
+             */
+            const fetchTags = async () => {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/manga/tag`);
+                    if (!response.ok) throw new Error('No se pudieron cargar los géneros.');
+                    
+                    const data = await response.json();
+                    data.data.forEach(tag => {
+                        // Solo añadimos tags de "género" y "temática"
+                        if (['genre', 'theme'].includes(tag.attributes.group)) {
+                            const tagName = getLocalizedText(tag.attributes.name);
+                            const option = document.createElement('option');
+                            option.value = tag.id;
+                            option.textContent = tagName;
+                            tagFilter.appendChild(option);
+                        }
+                    });
+                } catch (error) {
+                    console.error('Error al cargar géneros:', error);
+                }
+            };
+
+            /**
+             * Busca y muestra una lista de mangas de forma flexible.
+             */
+            const fetchMangas = async (query = '', offset = 0, tags = [], ids = []) => {
+                showLoader(true);
+                resultsGrid.innerHTML = '';
+                currentQuery = query;
+                currentOffset = offset;
+                currentTags = tags;
+                currentIds = ids;
+
+                // Si se está buscando por IDs (favoritos), oculta la paginación.
+                pagination.classList.toggle('hidden', ids.length > 0);
+
+                const params = new URLSearchParams({
+                    limit: ids.length > 0 ? ids.length : RESULT_LIMIT,
+                    offset: offset,
+                    'includes[]': 'cover_art',
+                    'contentRating[]': 'safe',
+                });
+
+                if (query) {
+                    params.append('title', query);
+                }
+                
+                tags.forEach(tagId => {
+                    if (tagId) params.append('includedTags[]', tagId);
+                });
+
+                ids.forEach(id => {
+                    params.append('ids[]', id);
+                });
+
+                // Si no hay filtros, trae los más populares
+                if (!query && tags.length === 0 && ids.length === 0) {
+                    params.append('order[followedCount]', 'desc');
+                }
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/manga?${params.toString()}`);
+                    if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+                    
+                    const data = await response.json();
+                    displayMangas(data.data);
+                    
+                    // Actualizar paginación (solo si no estamos en favoritos)
+                    if (ids.length === 0) {
+                        prevButton.disabled = offset === 0;
+                        nextButton.disabled = (offset + RESULT_LIMIT) >= data.total;
+                    }
+
+                } catch (error) {
+                    console.error('Error al buscar mangas:', error);
+                    resultsGrid.innerHTML = `<p class="text-red-400 col-span-full text-center">No se pudieron cargar los mangas. Inténtalo de nuevo.</p>`;
+                } finally {
+                    showLoader(false);
+                }
+            };
+
+            /**
+             * Muestra las tarjetas de manga en la cuadrícula.
+             */
+            const displayMangas = (mangas) => {
+                if (mangas.length === 0) {
+                    resultsGrid.innerHTML = `<p class="text-gray-400 col-span-full text-center">No se encontraron resultados.</p>`;
+                    return;
+                }
+
+                mangas.forEach(manga => {
+                    const title = getLocalizedText(manga.attributes.title) || 'Título no disponible';
+                    const coverFileName = manga.relationships.find(rel => rel.type === 'cover_art')?.attributes?.fileName;
+                    const coverUrl = coverFileName 
+                        ? `${COVER_BASE_URL}/covers/${manga.id}/${coverFileName}.256.jpg`
+                        : 'https://placehold.co/256x362/2d3748/718096?text=Sin+Portada';
+                    
+                    const isFavorite = favorites.includes(manga.id);
+
+                    const mangaCard = document.createElement('div');
+                    mangaCard.className = 'manga-card bg-gray-800 rounded-lg shadow-lg overflow-hidden cursor-pointer transition-transform transform hover:scale-105 relative';
+                    mangaCard.dataset.id = manga.id;
+                    
+                    mangaCard.innerHTML = `
+                        ${isFavorite ? `<div class="absolute top-2 right-2 bg-pink-600 p-1.5 rounded-full" title="En Favoritos">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-white" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd" />
+                            </svg>
+                        </div>` : ''}
+                        <img src="${coverUrl}" alt="Portada de ${title}" class="w-full h-48 sm:h-64 md:h-72 object-cover" loading="lazy">
+                        <div class="p-3">
+                            <h3 class="text-sm font-semibold truncate" title="${title}">${title}</h3>
+                        </div>
+                    `;
+                    resultsGrid.appendChild(mangaCard);
+                });
+            };
+
+            /**
+             * Busca y muestra los detalles de un manga en el modal.
+             */
+            const fetchMangaDetails = async (mangaId) => {
+                showLoader(true);
+                currentMangaId = mangaId; // Almacena el ID del manga actual
+                
+                // Resetea el modal mientras carga
+                modalTitle.textContent = 'Cargando...';
+                modalSynopsis.textContent = 'Cargando sinopsis...';
+                modalChapters.innerHTML = '<li>Cargando capítulos...</li>';
+                modalCover.src = 'https://placehold.co/400x600/2d3748/718096?text=Cargando...';
+                modalTags.innerHTML = '';
+                favoriteButton.innerHTML = favorites.includes(mangaId) ? heartIconSolid : heartIconOutline;
+                modalStatus.textContent = '';
+
+                mangaModal.classList.remove('hidden');
+
+                try {
+                    // Hacemos peticiones en paralelo
+                    const [mangaRes, chaptersRes] = await Promise.all([
+                        fetch(`${API_BASE_URL}/manga/${mangaId}?includes[]=cover_art&includes[]=author&includes[]=artist`),
+                        fetch(`${API_BASE_URL}/manga/${mangaId}/feed?translatedLanguage[]=es&translatedLanguage[]=en&order[chapter]=asc&limit=500&contentRating[]=safe`)
+                    ]);
+
+                    if (!mangaRes.ok) throw new Error(`Error al cargar detalles: ${mangaRes.status}`);
+                    if (!chaptersRes.ok) throw new Error(`Error al cargar capítulos: ${chaptersRes.status}`);
+
+                    const mangaData = (await mangaRes.json()).data;
+                    const chaptersData = (await chaptersRes.json()).data;
+
+                    // --- Poblar Modal ---
+                    const attributes = mangaData.attributes;
+                    const title = getLocalizedText(attributes.title);
+                    const synopsis = getLocalizedText(attributes.description) || 'Sinopsis no disponible.';
+                    const coverFileName = mangaData.relationships.find(rel => rel.type === 'cover_art')?.attributes?.fileName;
+                    const coverUrl = coverFileName
+                        ? `${COVER_BASE_URL}/covers/${mangaData.id}/${coverFileName}.512.jpg`
+                        : 'https://placehold.co/400x600/2d3748/718096?text=Sin+Portada';
+                    
+                    // Estado (en curso, completado, etc.)
+                    const statusStyles = {
+                        ongoing: 'bg-blue-500 text-blue-100',
+                        completed: 'bg-green-500 text-green-100',
+                        hiatus: 'bg-yellow-500 text-yellow-100',
+                        cancelled: 'bg-red-500 text-red-100'
+                    };
+                    modalStatus.textContent = attributes.status.charAt(0).toUpperCase() + attributes.status.slice(1);
+                    modalStatus.className = `text-sm font-semibold px-3 py-1 rounded-full ${statusStyles[attributes.status] || 'bg-gray-500 text-gray-100'}`;
+
+                    modalTitle.textContent = title;
+                    modalSynopsis.textContent = synopsis;
+                    modalCover.src = coverUrl;
+                    modalCover.alt = `Portada de ${title}`;
+
+                    // Poblar Géneros (Tags)
+                    attributes.tags.forEach(tag => {
+                        if (['genre', 'theme'].includes(tag.attributes.group)) {
+                            const tagName = getLocalizedText(tag.attributes.name);
+                            const tagEl = document.createElement('span');
+                            tagEl.className = 'bg-gray-700 text-xs px-2 py-1 rounded-full';
+                            tagEl.textContent = tagName;
+                            modalTags.appendChild(tagEl);
+                        }
+                    });
+
+                    // Poblar capítulos
+                    modalChapters.innerHTML = '';
+                    if (chaptersData.length > 0) {
+                        chaptersData.forEach(chapter => {
+                            const chapNum = chapter.attributes.chapter ? `Cap. ${chapter.attributes.chapter}` : 'One-Shot';
+                            const chapTitle = chapter.attributes.title ? `: ${chapter.attributes.title}` : '';
+                            const lang = chapter.attributes.translatedLanguage === 'es' ? '🇪🇸' : '🇬🇧';
+
+                            const li = document.createElement('li');
+                            li.className = 'text-gray-300 p-2 border-b border-gray-700 text-sm truncate cursor-pointer hover:bg-indigo-700';
+                            li.innerHTML = `${lang} ${chapNum}${chapTitle}`;
+                            li.dataset.chapterId = chapter.id;
+                            li.dataset.chapterTitle = `${chapNum}${chapTitle}`;
+                            modalChapters.appendChild(li);
+                        });
+                    } else {
+                        modalChapters.innerHTML = '<li class="text-gray-400">No se encontraron capítulos en español o inglés.</li>';
+                    }
+
+                } catch (error) {
+                    console.error('Error al cargar detalles del manga:', error);
+                    modalSynopsis.textContent = 'No se pudo cargar la información. Cierra esta ventana e inténtalo de nuevo.';
+                } finally {
+                    showLoader(false);
+                }
+            };
+
+            /**
+             * Busca y muestra las páginas de un capítulo en el modal de lectura.
+             */
+            const fetchAndDisplayPages = async (chapterId, chapterTitle) => {
+                // Oculta el modal de detalles y muestra el de lectura
+                mangaModal.classList.add('hidden');
+                readerModal.classList.remove('hidden');
+                readerTitle.textContent = chapterTitle;
+                readerPagesContainer.innerHTML = ''; // Limpia páginas anteriores
+                readerLoader.classList.remove('hidden');
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/at-home/server/${chapterId}`);
+                    if (!response.ok) throw new Error('No se pudo obtener el servidor de capítulos.');
+                    
+                    const data = await response.json();
+                    const { baseUrl, chapter } = data;
+                    
+                    chapter.data.forEach(filename => {
+                        const originalImageUrl = `${baseUrl}/data/${chapter.hash}/${filename}`;
+                        // Usamos el proxy de imágenes
+                        const proxiedImageUrl = `${IMAGE_PROXY_URL}${originalImageUrl.replace('https://', '')}`;
+                        
+                        const img = document.createElement('img');
+                        img.src = proxiedImageUrl;
+                        img.alt = `Página - ${filename}`;
+                        img.className = 'w-full max-w-4xl mx-auto mb-1';
+                        img.loading = 'lazy'; // Carga lazy para mejor rendimiento
+                        
+                        // Fallback por si el proxy falla
+                        img.onerror = () => {
+                            img.alt = 'No se pudo cargar la imagen.';
+                            img.src = `https://placehold.co/800x1200/1f2937/6b7280?text=Error+al+cargar+página`;
+                        };
+
+                        readerPagesContainer.appendChild(img);
+                    });
+
+                } catch (error) {
+                    console.error('Error al cargar páginas:', error);
+                    readerPagesContainer.innerHTML = `<p class="text-red-400 text-center">Error al cargar las páginas del capítulo.</p>`;
+                } finally {
+                    readerLoader.classList.add('hidden');
+                }
+            };
+            
+            /**
+             * Función auxiliar para obtener texto en español o inglés.
+             */
+            const getLocalizedText = (textObject) => {
+                if (!textObject) return '';
+                if (textObject['es']) return textObject['es'];
+                if (textObject['en']) return textObject['en'];
+                const firstLang = Object.keys(textObject)[0];
+                return textObject[firstLang];
+            };
+
+            // --- MANEJADORES DE EVENTOS ---
+
+            // Búsqueda
+            searchButton.addEventListener('click', () => {
+                const selectedTag = tagFilter.value ? [tagFilter.value] : [];
+                fetchMangas(searchInput.value, 0, selectedTag);
+            });
+
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const selectedTag = tagFilter.value ? [tagFilter.value] : [];
+                    fetchMangas(searchInput.value, 0, selectedTag);
+                }
+            });
+
+            // Filtro de Género (cuando cambia)
+            tagFilter.addEventListener('change', () => {
+                const selectedTag = tagFilter.value ? [tagFilter.value] : [];
+                fetchMangas(searchInput.value, 0, selectedTag);
+            });
+
+            // Botones de Navegación
+            homeButton.addEventListener('click', () => {
+                searchInput.value = '';
+                tagFilter.value = '';
+                fetchMangas();
+            });
+
+            favoritesButton.addEventListener('click', () => {
+                searchInput.value = '';
+                tagFilter.value = '';
+                if (favorites.length > 0) {
+                    fetchMangas(null, 0, [], favorites);
+                } else {
+                    resultsGrid.innerHTML = `<p class="text-gray-400 col-span-full text-center">Aún no tienes mangas favoritos.</p>`;
+                    pagination.classList.add('hidden');
+                }
+            });
+
+            // Paginación
+            nextButton.addEventListener('click', () => {
+                currentOffset += RESULT_LIMIT;
+                fetchMangas(currentQuery, currentOffset, currentTags);
+            });
+
+            prevButton.addEventListener('click', () => {
+                currentOffset -= RESULT_LIMIT;
+                fetchMangas(currentQuery, currentOffset, currentTags);
+            });
+
+            // Abrir Modal de Detalles (delegación de eventos)
+            resultsGrid.addEventListener('click', (e) => {
+                const card = e.target.closest('.manga-card');
+                if (card && card.dataset.id) {
+                    fetchMangaDetails(card.dataset.id);
+                }
+            });
+
+            // Botón de Favorito (en modal)
+            favoriteButton.addEventListener('click', toggleFavorite);
+
+            // Abrir Lector de Capítulos (delegación de eventos)
+            modalChapters.addEventListener('click', (e) => {
+                const chapterItem = e.target.closest('li');
+                if (chapterItem && chapterItem.dataset.chapterId) {
+                    fetchAndDisplayPages(chapterItem.dataset.chapterId, chapterItem.dataset.chapterTitle);
+                }
+            });
+
+            // Cerrar Modales
+            const closeModal = () => mangaModal.classList.add('hidden');
+            modalClose.addEventListener('click', closeModal);
+            mangaModal.addEventListener('click', (e) => {
+                if (e.target === mangaModal) closeModal();
+            });
+
+            readerClose.addEventListener('click', () => {
+                readerModal.classList.add('hidden');
+                // Vuelve a mostrar el modal de detalles
+                mangaModal.classList.remove('hidden'); 
+            });
+
+            // --- INICIALIZACIÓN ---
+            loadFavorites();
+            fetchTags();
+            fetchMangas();
+        });
+    </script>
+</body>
+</html>
+
+
