@@ -29,9 +29,9 @@
         .loader {
             animation: spin 1s linear infinite;
         }
-
-        /* Ocultar el input[type=search] por defecto */
-        #searchInput { display: none; }
+        
+        /* Mostramos el input[type=search] */
+        #searchInput { display: block; }
     </style>
 </head>
 <body class="bg-gray-900 text-gray-100 font-sans leading-normal tracking-normal">
@@ -138,10 +138,15 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // --- CONSTANTES Y ESTADO ---
-            const API_BASE_URL = 'https://api.mangadex.org';
+            
+            // !!!!! INICIO DE LA CORRECCIÓN !!!!!
+            // Añadimos un proxy CORS para evitar el bloqueo de la API
+            const API_BASE_URL = 'https://corsproxy.io/?https://api.mangadex.org';
+            // !!!!! FIN DE LA CORRECCIÓN !!!!!
+            
             const COVER_BASE_URL = 'https://uploads.mangadex.org';
-            // Proxy de imágenes para evitar error 403 (hotlinking)
-            const IMAGE_PROXY_URL = 'https://images.weserv.nl/?url='; // Formato: images.weserv.nl/?url=dominio.com/imagen.jpg (sin https://)
+            // Proxy de imágenes para evitar error 403 (hotlinking) - YA NO ES NECESARIO CON EL NUEVO MÉTODO
+            // const IMAGE_PROXY_URL = 'https://images.weserv.nl/?url='; 
             const RESULT_LIMIT = 24;
             
             let currentOffset = 0;
@@ -459,13 +464,21 @@
                     const data = await response.json();
                     const { baseUrl, chapter } = data;
                     
+                    // !!!!! INICIO DE LA CORRECCIÓN 2 !!!!!
+                    // El `baseUrl` (ej: https://uploads.mangadex.org) también necesita el proxy CORS
+                    // que usamos para la API principal.
+                    const proxiedBaseUrl = `https://corsproxy.io/?${baseUrl}`;
+                    // !!!!! FIN DE LA CORRECCIÓN 2 !!!!!
+                    
                     chapter.data.forEach(filename => {
-                        const originalImageUrl = `${baseUrl}/data/${chapter.hash}/${filename}`;
-                        // Usamos el proxy de imágenes
-                        const proxiedImageUrl = `${IMAGE_PROXY_URL}${originalImageUrl.replace('https://', '')}`;
+                        // !!!!! INICIO DE LA CORRECCIÓN 3 !!!!!
+                        // Construimos la URL de la imagen usando el baseUrl CON proxy.
+                        // Ya NO necesitamos el proxy de images.weserv.nl
+                        const imageUrl = `${proxiedBaseUrl}/data/${chapter.hash}/${filename}`;
+                        // !!!!! FIN DE LA CORRECCIÓN 3 !!!!!
                         
                         const img = document.createElement('img');
-                        img.src = proxiedImageUrl;
+                        img.src = imageUrl;
                         img.alt = `Página - ${filename}`;
                         img.className = 'w-full max-w-4xl mx-auto mb-1';
                         img.loading = 'lazy'; // Carga lazy para mejor rendimiento
@@ -588,5 +601,6 @@
     </script>
 </body>
 </html>
+
 
 
